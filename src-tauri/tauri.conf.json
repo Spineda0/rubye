@@ -5,7 +5,7 @@
     "devPath": "https://www.clinicahispanarubymed.com/crm/index.php/signin"
   },
   "package": {
-    "productName": "RubymedDesktop",
+    "productName": "Rubymed",
     "version": "1.0.0"
   },
   "tauri": {
@@ -42,6 +42,8 @@
         "maximized": true,
         "skipTaskbar": false,
         "alwaysOnTop": false,
+        "minWidth": 1024,  
+        "minHeight": 768,   
         "focus": true,
         "label": "main"
       }
@@ -59,7 +61,17 @@
         "icons/128x128@2x.png",
         "icons/icon.icns",
         "icons/icon.ico"
-      ]
+      ],
+      "copyright": "Copyright © 2024 Rubymed / Clínica Hispana.",
+      "category": "Medical",
+      "windows": {
+        "digestAlgorithm": "sha256"
+      },
+      "deb": {
+        "depends": [],
+        "section": "office",
+        "priority": "optional"
+      }
     }
   }
 }
