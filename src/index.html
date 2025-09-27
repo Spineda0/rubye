@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Clínica Hispana Rubymed</title>
+</head>
+<body>
+  <h1>Cargando...</h1>
+  
+  <!-- Sistema simple de monitoreo de llamadas -->
+  <script src="simple-call-monitor.js"></script>
+  
+  <script>
+    // URL de la página principal que quieres cargar
+    const appUrl = 'https://www.clinicahispanarubymed.com/crm/index.php/signin';
+    
+    // Función de emergencia para probar notificaciones
+    window.test = function() {
+        console.log('🧪 Probando sistema de emergencia...');
+        
+        // Crear notificación visual inmediata
+        const alertDiv = document.createElement('div');
+        alertDiv.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a52);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            z-index: 10000;
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+            font-weight: bold;
+            max-width: 300px;
+        `;
+        
+        alertDiv.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="font-size: 24px;">📞</div>
+                <div>
+                    <div>LLAMADA ENTRANTE</div>
+                    <div style="font-size: 14px; font-weight: normal; margin-top: 5px;">
+                        Usuario de Prueba te está llamando
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(alertDiv);
+        
+        // Remover después de 5 segundos
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                document.body.removeChild(alertDiv);
+            }
+        }, 5000);
+        
+        console.log('✅ Notificación de emergencia mostrada');
+        return 'Sistema de emergencia funcionando';
+    };
+    
+    // Función para probar notificación
+    window.testNotification = function(callerName) {
+        console.log('🧪 Probando notificación para:', callerName || 'Juan');
+        
+        // Notificación web
+        if ('Notification' in window) {
+            if (Notification.permission === 'granted') {
+                new Notification('📞 LLAMADA ENTRANTE', {
+                    body: `${callerName || 'Juan'} te está llamando`,
+                    icon: '/favicon.ico'
+                });
+            } else if (Notification.permission !== 'denied') {
+                Notification.requestPermission().then(permission => {
+                    if (permission === 'granted') {
+                        new Notification('📞 LLAMADA ENTRANTE', {
+                            body: `${callerName || 'Juan'} te está llamando`,
+                            icon: '/favicon.ico'
+                        });
+                    }
+                });
+            }
+        }
+        
+        // Alerta visual
+        const alertDiv = document.createElement('div');
+        alertDiv.style.cssText = `
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a52);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            z-index: 10000;
+            font-family: Arial, sans-serif;
+            font-size: 16px;
+            font-weight: bold;
+            max-width: 300px;
+        `;
+        
+        alertDiv.innerHTML = `
+            <div style="display: flex; align-items: center; gap: 10px;">
+                <div style="font-size: 24px;">📞</div>
+                <div>
+                    <div>LLAMADA ENTRANTE</div>
+                    <div style="font-size: 14px; font-weight: normal; margin-top: 5px;">
+                        ${callerName || 'Juan'} te está llamando
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.appendChild(alertDiv);
+        
+        setTimeout(() => {
+            if (alertDiv.parentNode) {
+                document.body.removeChild(alertDiv);
+            }
+        }, 5000);
+        
+        return 'Notificación enviada para: ' + (callerName || 'Juan');
+    };
+    
+    // Función para simular llamada
+    window.simulateCall = function(callerName) {
+        console.log('📞 Simulando llamada de:', callerName || 'María');
+        return window.testNotification(callerName || 'María');
+    };
+    
+    console.log('✅ Funciones de emergencia cargadas');
+    console.log('📋 Comandos disponibles:');
+    console.log('  - test() - Probar sistema');
+    console.log('  - testNotification("Juan") - Probar notificación');
+    console.log('  - simulateCall("María") - Simular llamada');
+
+    // Función para verificar la conexión
+    async function checkConnectionAndLoad() {
+      // 1. Usar fetch para una comprobación robusta (navigator.onLine no siempre es fiable)
+      try {
+        const response = await fetch('https://www.clinicahispanarubymed.com/crm/index.php/signin', { method: 'HEAD', cache: 'no-store' });
+        
+        // Si la respuesta es exitosa (2xx), asume que hay conexión
+        if (response.ok) {
+          console.log('Conexión exitosa. Cargando la aplicación web.');
+          window.location.href = appUrl; // Redirige a la aplicación web
+        } else {
+          // Si hay una respuesta pero no es 2xx, podría ser un problema de servidor
+          console.log('Error de servidor. Redirigiendo a la página de offline.');
+          window.location.href = 'offline.html';
+        }
+      } catch (error) {
+        // 2. Si fetch falla (problema de red), redirige a la página de offline
+        console.error('No se pudo conectar a internet:', error);
+        window.location.href = 'offline.html';
+      }
+    }
+
+    // Inicia la verificación al cargar la página
+    document.addEventListener('DOMContentLoaded', checkConnectionAndLoad);
+  </script>
+</body>
+</html>
