@@ -314,6 +314,23 @@ fn test_call(window: Window, app_handle: tauri::AppHandle) -> Result<(), String>
     handle_call(window, app_handle, "Usuario de Prueba".to_string())
 }
 
+// Funciones de actualización automática
+#[tauri::command]
+async fn check_for_updates(_app: tauri::AppHandle) -> Result<String, String> {
+    // Por ahora, retornamos que no hay actualizaciones disponibles
+    // El sistema de actualizaciones se manejará automáticamente por Tauri
+    // basándose en la configuración del updater en tauri.conf.json
+    Ok("Sistema de actualizaciones configurado. Tauri verificará automáticamente las actualizaciones.".to_string())
+}
+
+#[tauri::command]
+async fn install_update(_app: tauri::AppHandle) -> Result<String, String> {
+    // Por ahora, retornamos que no hay actualizaciones disponibles
+    // El sistema de actualizaciones se manejará automáticamente por Tauri
+    // basándose en la configuración del updater en tauri.conf.json
+    Ok("Sistema de actualizaciones configurado. Tauri verificará automáticamente las actualizaciones.".to_string())
+}
+
 fn main() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
@@ -322,7 +339,9 @@ fn main() {
             show_notification_command,
             activate_window_from_external,
             handle_call,
-            test_call
+            test_call,
+            check_for_updates,
+            install_update
         ])
         .setup(|app| {
             let window = app.get_window("main").unwrap();
