@@ -10,9 +10,9 @@ header('Access-Control-Allow-Methods: GET, POST, OPTIONS');
 header('Access-Control-Allow-Headers: Content-Type');
 
 // Configuración
-$currentVersion = "1.0.0";
-$updateUrl = "https://www.clinicahispanarubymed.com/tauri/";
-$updateFile = "tauri-app.exe";
+$currentVersion = "1.0.1";
+$updateUrl = "https://www.clinicahispanarubymed.com/tauri/v1.0.1/";
+$updateFile = "Rubymed_1.0.1_x64-setup.nsis.zip";
 $updateInfoFile = "update-info.json";
 
 // Función para obtener la versión desde el cliente
@@ -39,7 +39,7 @@ function generateUpdateResponse($hasUpdate, $version, $url, $notes = '', $signat
 
 // Función para obtener signature del archivo
 function getFileSignature($version) {
-    $signatureFile = "v.$version/signature.txt";
+    $signatureFile = "../v1.0.1/Rubymed_1.0.1_x64-setup.nsis.zip.sig";
     if (file_exists($signatureFile)) {
         return trim(file_get_contents($signatureFile));
     }
@@ -49,20 +49,37 @@ function getFileSignature($version) {
 try {
     $clientVersion = getClientVersion();
     
+    // Log para debugging
+    error_log("Client version: " . $clientVersion . ", Current version: " . $currentVersion);
+    
     // Comparar versiones
     $hasUpdate = versionCompare($currentVersion, $clientVersion) > 0;
     
     if ($hasUpdate) {
         // Hay actualización disponible
-        $updateUrl = $updateUrl . "v." . $currentVersion . "/" . $updateFile;
+        $updateUrl = $updateUrl . $updateFile;
         $signature = getFileSignature($currentVersion);
-        $response = generateUpdateResponse(
-            true,
-            $currentVersion,
-            $updateUrl,
-            "Nueva versión disponible con mejoras y correcciones de errores.",
-            $signature
-        );
+        
+        // Verificar que los archivos existan
+        $updateFilePath = "../v1.0.1/" . $updateFile;
+        if (!file_exists($updateFilePath)) {
+            error_log("Update file not found: " . $updateFilePath);
+            $response = generateUpdateResponse(
+                false,
+                $currentVersion,
+                '',
+                'Archivo de actualización no encontrado.',
+                ''
+            );
+        } else {
+            $response = generateUpdateResponse(
+                true,
+                $currentVersion,
+                $updateUrl,
+                "Nueva versión disponible con mejoras y correcciones de errores.",
+                $signature
+            );
+        }
     } else {
         // No hay actualización disponible
         $response = generateUpdateResponse(
@@ -77,6 +94,7 @@ try {
     echo json_encode($response, JSON_PRETTY_PRINT);
     
 } catch (Exception $e) {
+    error_log("Update server error: " . $e->getMessage());
     http_response_code(500);
     echo json_encode([
         'error' => true,

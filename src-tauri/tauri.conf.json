@@ -76,10 +76,13 @@
     "updater": {
       "active": true,
       "endpoints": [
-        "https://www.clinicahispanarubymed.com/tauri/v.1.0.0"
+        "https://www.clinicahispanarubymed.com/tauri/v1.0.0/update-server.php"
       ],
       "dialog": true,
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEM1MzhCM0FCMzBFQTAyREMKUldUY0F1b3dxN000eGVsMWJzSjk3bFFTcktIaHpLcXo3MlJHMWowVVFYT3ZiK1VFdUVWUEwvRDUK"
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDEwRUQ4MTZGOTc1RDU0RTEKUldUaFZGMlhiNEh0RUEvTytqNjB0eXVkZkk0ekZQVGZXTWpqSUx6SDZwWEw4cVVPaFRsMGYrMVcK",
+      "windows": {
+        "installMode": "passive"
+      }
     }
   }
 }
