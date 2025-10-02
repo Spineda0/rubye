@@ -343,6 +343,13 @@ fn main() {
             check_for_updates,
             install_update
         ])
+        .on_window_event(|event| {
+            // Bloquear el evento de cerrar ventana
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event.event() {
+                println!("🚫 Intento de cerrar la aplicación bloqueado");
+                api.prevent_close();
+            }
+        })
         .setup(|app| {
             let window = app.get_window("main").unwrap();
             
