@@ -6,7 +6,7 @@
   },
   "package": {
     "productName": "Rubymed",
-    "version": "1.0.2"
+    "version": "1.0.3"
   },
   "tauri": {
     "allowlist": {
@@ -29,6 +29,9 @@
         "request": true
       },
       "notification": {
+        "all": true
+      },
+      "globalShortcut": {
         "all": true
       }
     },

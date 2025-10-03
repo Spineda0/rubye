@@ -1,11 +1,13 @@
 // Prevents additional console window on Windows in release, DO NOT REMOVE!!
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use tauri::{Manager, Window, UserAttentionType};
+use tauri::{Manager, Window, UserAttentionType, GlobalShortcutManager};
 use tauri::api::notification::Notification;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use tokio::sync::Mutex;
+use single_instance::SingleInstance;
+use sysinfo::{System, SystemExt, ProcessExt};
 
 // Estructura para los datos de la llamada
 #[derive(Deserialize, Serialize, Debug)]
@@ -20,6 +22,121 @@ struct CallData {
 struct AppState {
     window: Arc<Mutex<Option<Window>>>,
     app_handle: Arc<Mutex<Option<tauri::AppHandle>>>,
+}
+
+// Función para verificar si ya existe una instancia de la aplicación
+fn check_if_app_is_running() -> bool {
+    let mut system = System::new_all();
+    system.refresh_all();
+    
+    let _current_pid = std::process::id();
+    let mut app_count = 0;
+    
+    // Nombres posibles de la aplicación
+    let app_names = vec![
+        "Rubymed.exe",
+        "RubymedDesktop.exe", 
+        "tauri-app.exe",
+        "tauri-app"
+    ];
+    
+    for (pid, process) in system.processes() {
+        let process_name = process.name();
+        
+        // Verificar si es nuestro proceso
+        if app_names.iter().any(|&name| process_name.contains(name)) {
+            app_count += 1;
+            println!("🔍 Proceso encontrado: {} (PID: {})", process_name, pid);
+            
+            // Si encontramos más de un proceso (excluyendo el actual), hay otra instancia
+            if app_count > 1 {
+                println!("⚠️ Ya existe una instancia de la aplicación ejecutándose");
+                return true;
+            }
+        }
+    }
+    
+    println!("✅ No se encontraron otras instancias de la aplicación");
+    false
+}
+
+// Función para mostrar notificación de instancia duplicada
+fn show_duplicate_instance_notification() {
+    println!("🚫 Mostrando notificación de instancia duplicada");
+    
+    // Usar PowerShell silencioso para mostrar notificación del sistema (sin ventana visible)
+    let _ = std::process::Command::new("powershell")
+        .args(&[
+            "-ExecutionPolicy", "Bypass",
+            "-WindowStyle", "Hidden",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            r#"
+            try {
+                Add-Type -AssemblyName System.Windows.Forms
+                $notification = New-Object System.Windows.Forms.NotifyIcon
+                $notification.Icon = [System.Drawing.SystemIcons]::Warning
+                $notification.BalloonTipTitle = 'Clínica Hispana Rubymed'
+                $notification.BalloonTipText = 'La aplicación ya está ejecutándose. No se puede abrir otra instancia.'
+                $notification.Visible = $true
+                $notification.ShowBalloonTip(5000)
+                Start-Sleep 6
+                $notification.Dispose()
+            } catch {
+                # Solo escribir en log, no mostrar ventana
+            }
+            "#
+        ])
+        .spawn();
+}
+
+// Función para activar la ventana existente
+fn activate_existing_window() {
+    println!("🔄 Intentando activar la ventana existente...");
+    
+    let _ = std::process::Command::new("powershell")
+        .args(&[
+            "-WindowStyle", "Hidden",
+            "-NoProfile",
+            "-NonInteractive",
+            "-Command",
+            r#"
+            # Buscar y activar la ventana existente
+            Add-Type -TypeDefinition @"
+                using System;
+                using System.Runtime.InteropServices;
+                using System.Diagnostics;
+                public class Win32 {
+                    [DllImport("user32.dll")]
+                    public static extern IntPtr FindWindow(string lpClassName, string lpWindowName);
+                    [DllImport("user32.dll")]
+                    public static extern bool SetForegroundWindow(IntPtr hWnd);
+                    [DllImport("user32.dll")]
+                    public static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
+                    [DllImport("user32.dll")]
+                    public static extern bool IsIconic(IntPtr hWnd);
+                    [DllImport("user32.dll")]
+                    public static extern bool BringWindowToTop(IntPtr hWnd);
+                }
+"@
+            $windowTitles = @("Clínica Hispana Rubymed", "Rubymed", "Tauri App")
+            $found = $false
+            foreach ($title in $windowTitles) {
+                $hwnd = [Win32]::FindWindow($null, $title)
+                if ($hwnd -ne [IntPtr]::Zero) {
+                    if ([Win32]::IsIconic($hwnd)) {
+                        [Win32]::ShowWindow($hwnd, 9)  # SW_RESTORE
+                    }
+                    [Win32]::BringWindowToTop($hwnd)
+                    [Win32]::SetForegroundWindow($hwnd)
+                    $found = $true
+                    break
+                }
+            }
+            "#
+        ])
+        .spawn();
 }
 
 // Función simple para activar la ventana
@@ -314,6 +431,41 @@ fn test_call(window: Window, app_handle: tauri::AppHandle) -> Result<(), String>
     handle_call(window, app_handle, "Usuario de Prueba".to_string())
 }
 
+// Comando para cerrar la aplicación con confirmación
+#[tauri::command]
+fn close_application(app_handle: tauri::AppHandle) -> Result<(), String> {
+    println!("🔄 Cerrando aplicación por atajo de teclado...");
+    
+    // Mostrar notificación de confirmación
+    let _ = std::process::Command::new("powershell")
+        .args(&[
+            "-WindowStyle", "Hidden",
+            "-NoProfile", 
+            "-NonInteractive",
+            "-Command",
+            r#"
+            try {
+                Add-Type -AssemblyName System.Windows.Forms
+                $notification = New-Object System.Windows.Forms.NotifyIcon
+                $notification.Icon = [System.Drawing.SystemIcons]::Information
+                $notification.BalloonTipTitle = 'Clínica Hispana Rubymed'
+                $notification.BalloonTipText = 'Cerrando aplicación...'
+                $notification.Visible = $true
+                $notification.ShowBalloonTip(3000)
+                Start-Sleep 4
+                $notification.Dispose()
+            } catch {
+                # Solo escribir en log
+            }
+            "#
+        ])
+        .spawn();
+    
+    // Cerrar la aplicación
+    app_handle.exit(0);
+    Ok(())
+}
+
 // Funciones de actualización automática
 #[tauri::command]
 async fn check_for_updates(_app: tauri::AppHandle) -> Result<String, String> {
@@ -332,6 +484,27 @@ async fn install_update(_app: tauri::AppHandle) -> Result<String, String> {
 }
 
 fn main() {
+    println!("🚀 Iniciando Clínica Hispana Rubymed...");
+    
+    // Método 1: Usar single-instance para verificación robusta
+    let instance = SingleInstance::new("rubymed-clinic-app").unwrap();
+    if !instance.is_single() {
+        println!("❌ Ya existe una instancia de la aplicación ejecutándose (método single-instance)");
+        show_duplicate_instance_notification();
+        activate_existing_window();
+        std::process::exit(0);
+    }
+    
+    // Método 2: Verificación adicional con sysinfo
+    if check_if_app_is_running() {
+        println!("❌ Ya existe una instancia de la aplicación ejecutándose (método sysinfo)");
+        show_duplicate_instance_notification();
+        activate_existing_window();
+        std::process::exit(0);
+    }
+    
+    println!("✅ No se encontraron instancias previas, iniciando aplicación...");
+    
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             greet,
@@ -341,7 +514,8 @@ fn main() {
             handle_call,
             test_call,
             check_for_updates,
-            install_update
+            install_update,
+            close_application
         ])
         .on_window_event(|event| {
             // Bloquear el evento de cerrar ventana
@@ -353,12 +527,58 @@ fn main() {
         .setup(|app| {
             let window = app.get_window("main").unwrap();
             
-            // Configurar ventana
-            let _ = window.set_size(tauri::Size::Logical(tauri::LogicalSize {
-                width: 1280.0,
-                height: 720.0,
-            }));
-            let _ = window.center();
+            // Configurar atajo de teclado para cerrar la aplicación
+            let mut shortcut_manager = app.global_shortcut_manager();
+            
+            if let Err(e) = shortcut_manager.register("Ctrl+Shift+Q", move || {
+                println!("🔥 Atajo de teclado detectado: Ctrl+Shift+Q");
+                
+                // Mostrar notificación de confirmación
+                let _ = std::process::Command::new("powershell")
+                    .args(&[
+                        "-WindowStyle", "Hidden",
+                        "-NoProfile", 
+                        "-NonInteractive",
+                        "-Command",
+                        r#"
+                        try {
+                            Add-Type -AssemblyName System.Windows.Forms
+                            $notification = New-Object System.Windows.Forms.NotifyIcon
+                            $notification.Icon = [System.Drawing.SystemIcons]::Information
+                            $notification.BalloonTipTitle = 'Clínica Hispana Rubymed'
+                            $notification.BalloonTipText = 'Cerrando aplicación...'
+                            $notification.Visible = $true
+                            $notification.ShowBalloonTip(3000)
+                            Start-Sleep 4
+                            $notification.Dispose()
+                        } catch {
+                            # Solo escribir en log
+                        }
+                        "#
+                    ])
+                    .spawn();
+                
+                // Cerrar la aplicación
+                std::process::exit(0);
+            }) {
+                println!("⚠️ Error registrando atajo de teclado: {}", e);
+                println!("💡 El atajo Ctrl+Shift+Q no estará disponible, pero puedes usar el comando close_application desde la consola");
+            } else {
+                println!("⌨️ Atajo de teclado registrado: Ctrl+Shift+Q para cerrar la aplicación");
+            }
+            
+            // Configurar ventana maximizada (comportamiento estándar)
+            println!("🖥️ Configurando ventana maximizada estándar");
+            
+            // Maximizar la ventana usando el método estándar de Tauri
+            let _ = window.maximize();
+            
+            // Asegurar que la ventana sea visible y enfocada
+            let _ = window.show();
+            let _ = window.unminimize();
+            let _ = window.set_focus();
+            
+            println!("✅ Ventana maximizada configurada (comportamiento estándar con barra de tareas visible)");
             
             // Crear estado compartido para el servidor HTTP
             let app_state = Arc::new(AppState {
@@ -378,6 +598,7 @@ fn main() {
                 // Script completo para monitorear llamadas y funciones de prueba
                 let monitoring_script = r#"
                     console.log('🚀 Iniciando monitoreo completo de llamadas...');
+                    console.log('⌨️ ATENCIÓN: Para cerrar la aplicación, presiona Ctrl+Shift+Q');
 
                     // Función para mostrar notificación universal
                     function showUniversalNotification(callerName) {
@@ -607,6 +828,17 @@ fn main() {
                         }
                     };
 
+                    window.closeApp = function() {
+                        if (window.__TAURI__ && window.__TAURI__.tauri && window.__TAURI__.tauri.invoke) {
+                            window.__TAURI__.tauri.invoke('close_application')
+                                .then(() => console.log('🔄 Comando de cierre enviado'))
+                                .catch(error => console.error('❌ Error cerrando aplicación:', error));
+                        } else {
+                            console.log('⚠️ Tauri API no disponible para cerrar aplicación.');
+                            console.log('💡 Puedes cerrar la aplicación presionando Ctrl+Shift+Q');
+                        }
+                    };
+
                     console.log('✅ Monitoreo completo configurado');
                     console.log('📋 Comandos disponibles:');
                     console.log('  - test() - Probar sistema completo');
@@ -614,6 +846,16 @@ fn main() {
                     console.log('  - simulateCall("María") - Simular llamada');
                     console.log('  - testCall() - Probar activación de ventana');
                     console.log('  - activateWindow() - Activar ventana manualmente');
+                    console.log('  - closeApp() - Cerrar la aplicación desde consola');
+                    console.log('');
+                    console.log('⌨️ FORMAS DE CERRAR LA APLICACIÓN:');
+                    console.log('  - Ctrl+Shift+Q - Atajo de teclado global');
+                    console.log('  - closeApp() - Comando desde consola');
+                    console.log('  - El botón X está deshabilitado para evitar cierre accidental');
+                    console.log('');
+                    console.log('🔧 DIAGNÓSTICO:');
+                    console.log('  - Si Ctrl+Shift+Q no funciona, usa closeApp()');
+                    console.log('  - Verifica en la consola si aparece: "Atajo de teclado registrado"');
                 "#;
             
             let _ = window.eval(monitoring_script);
